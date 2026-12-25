@@ -1,10 +1,10 @@
-name: Publish multilingual portfolio
+name: Publish Gemini multilingual portfolio
 
 on:
   push:
     branches: [main]
     paths:
-      - "release/site-dist.tar.xz.b64.*"
+      - "Fatemeh_Taromi_Website_Build.zip"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -27,20 +27,53 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Extract static portfolio
+      - name: Extract Gemini website package
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p _site
-          cat release/site-dist.tar.xz.b64.* | base64 --decode | tar -xJ -C _site
+          mkdir -p _site _package
+          test -s Fatemeh_Taromi_Website_Build.zip
+          unzip -q Fatemeh_Taromi_Website_Build.zip -d _package
+          source_dir="_package/Fatemeh_Taromi_Website_Build"
+          test -d "$source_dir"
+          cp -a "$source_dir/." _site/
+
+          # The package contains locale-specific home pages; the root URL
+          # should lead visitors to the English landing page.
+          if [ ! -s _site/index.html ]; then
+            cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta http-equiv="refresh" content="0;url=/en/">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <link rel="canonical" href="https://fatemeh.taromi.net/en/">
+            <title>Fatemeh Taromi</title>
+          </head>
+          <body>
+            <p><a href="/en/">Continue to Fatemeh Taromi’s portfolio</a></p>
+          </body>
+          </html>
+          HTML
+          fi
+
+          printf '%s\n' 'fatemeh.taromi.net' > _site/CNAME
+
           test -s _site/index.html
           test -s _site/en/index.html
           test -s _site/fa/index.html
+          test -s _site/es/index.html
           test -s _site/sitemap.xml
           test -s _site/robots.txt
-          test -s _site/fa/articles/cnc-safety-2027/index.html
           test -s _site/en/articles/ahu-recovery/index.html
+          test -s _site/fa/articles/cnc-safety-2027/index.html
           test "$(find _site -path '*/articles/*/index.html' | wc -l)" -eq 55
+
+          for locale in en fa es de fr it nl pl ro sr-latn sr-cyrl; do
+            test -s "_site/$locale/index.html"
+          done
+
           grep -q 'fatemeh.taromi.net' _site/CNAME
 
       - name: Upload website artifact
